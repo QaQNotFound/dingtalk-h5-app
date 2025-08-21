@@ -1,23 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue';
-import { configDingTalkJSAPI } from '../services/dingtalk.js';
-import { user } from '../services/user.js'; 
+import { ref } from 'vue';
+import { user } from '../services/user.js';
+import { showToast } from '../services/appState.js';
 
-// --- 数据定义 ---
 const isSubmitting = ref(false);
-const sampleList = ref([
-  { recipient: '', recipientUserId: '', trackingNumber: '', expressType: '样品' }
-]);
-const corpId = ref('');
-
-onMounted(() => {
-    // 页面加载后，立即进行JSAPI鉴权以获取corpId，供选人组件使用
-    configDingTalkJSAPI().then(resultCorpId => {
-        corpId.value = resultCorpId;
-    }).catch(err => console.error("页面JSAPI鉴权失败", err));
-});
-
-// --- 方法定义 ---
+const sampleList = ref([{ recipient: '', recipientUserId: '', trackingNumber: '', expressType: '样品' }]);
 
 function addRow() {
   sampleList.value.push({ recipient: '', recipientUserId: '', trackingNumber: '', expressType: '样品' });
@@ -30,103 +17,66 @@ function removeRow(index) {
 }
 
 function selectRecipient(index) {
-  if (!window.dd || !corpId.value) {
-    alert('钉钉环境未准备好，请稍后重试');
-    return;
-  }
   window.dd.biz.contact.complexPicker({
-    title: "选择样品接收人",
-    corpId: corpId.value,
-    multiple: false,
-    maxUsers: 1,
+    title: "选择样品接收人", corpId: user.corpId, multiple: false, maxUsers: 1,
     onSuccess: (res) => {
       if (res.users && res.users.length > 0) {
-        const user = res.users[0];
-        sampleList.value[index].recipient = user.name;
-        sampleList.value[index].recipientUserId = user.emplId;
+        const u = res.users[0];
+        sampleList.value[index].recipient = u.name;
+        sampleList.value[index].recipientUserId = u.emplId;
       }
     },
-    onFail: (err) => {
-      if (err.errorCode != -1) {
-        alert('选择联系人失败: ' + JSON.stringify(err));
-      }
-    }
+    onFail: (err) => { if (err.errorCode != -1) showToast('选择联系人失败', 'error'); }
   });
 }
 
 function scanBarcodeForRow(index) {
-  if (!window.dd) {
-    alert('钉钉环境未准备好');
-    return;
-  }
   window.dd.biz.util.scan({
     type: 'barCode',
     onSuccess: (data) => {
       let scannedText = data.text || '';
       if (scannedText.length > 20) {
         scannedText = scannedText.substring(0, 20);
-        alert('单号超长，已自动截取前20位');
+        showToast('单号超长，已自动截取前20位', 'error');
       }
       sampleList.value[index].trackingNumber = scannedText;
     },
-    onFail: (err) => {
-      alert('扫码失败: ' + JSON.stringify(err));
-    }
+    onFail: (err) => { showToast('扫码失败', 'error'); }
   });
 }
 
-async function submitForm() {
+function submitForm() {
   if (isSubmitting.value) return;
-
-  if (!user.isLoggedIn) {
-    alert('用户未登录，无法提交！请刷新页面重试。');
+  if (!user.userId) {
+    showToast('无法获取您的用户信息，请刷新重试！', 'error');
     return;
   }
-
-  // 校验数据
   for (const sample of sampleList.value) {
     if (!sample.recipientUserId) {
-      alert('请为所有样品选择接收人！');
-      return;
-    }
-    if (!sample.expressType) {
-      alert('请为所有样品选择快递类型！');
+      showToast('请为所有样品选择接收人！', 'error');
       return;
     }
   }
 
   isSubmitting.value = true;
-
-  const payload = { 
-    sampleList: sampleList.value, 
-    initiatorUserId: user.userId,
-    initiatorUserName: user.userName
-  };
-
-  // ▼▼▼ 这里是补全的 fetch 部分 ▼▼▼
-  try {
-    const response = await fetch('/api/samples/batch_initiate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    const data = await response.json();
-
+  const payload = { sampleList: sampleList.value, initiatorUserId: user.userId, initiatorUserName: user.userName };
+  fetch('/api/samples/batch_initiate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+  .then(response => response.json()).then(data => {
     if (data.success) {
-      alert('提交成功！');
-      // 提交成功后重置表单
+      showToast('提交成功！', 'success');
       sampleList.value = [{ recipient: '', recipientUserId: '', trackingNumber: '', expressType: '样品' }];
     } else {
-      alert('提交失败: ' + (data.message || data.error));
+      showToast('提交失败: ' + (data.message || data.error), 'error');
     }
-  } catch (error) {
-    console.error('网络请求失败:', error);
-    alert('网络请求失败，请检查后端服务是否正常。');
-  } finally {
+  }).catch(error => {
+    showToast('网络请求失败，请检查后端服务', 'error');
+  }).finally(() => {
     isSubmitting.value = false;
-  }
-  // ▲▲▲ fetch 部分结束 ▲▲▲
+  });
 }
 </script>
 

@@ -1,27 +1,70 @@
 <script setup>
-import { RouterView } from 'vue-router'
-import { onMounted } from 'vue'
-import { configDingTalkJSAPI } from './services/dingtalk.js'
-import { user, login } from './services/user.js'
+import { RouterView, useRouter } from 'vue-router';
+import { onMounted } from 'vue';
+import { configDingTalkJSAPI } from './services/dingtalk.js';
+import { user, login } from './services/user.js';
+import { appState, toastState, showToast } from './services/appState.js';
 
-// onMounted 会在应用加载完成后自动执行
-onMounted(async () => {
-  try {
-    // 1. 先进行JSAPI鉴权，并获取 corpId
-    const corpId = await configDingTalkJSAPI();
-    user.corpId = corpId; // 将 corpId 存入全局 user 对象
+const router = useRouter();
 
-    // 2. 紧接着，执行登录流程
-    await login();
+// 应用初始化总流程 (严格按照您原始脚本的正确逻辑)
+onMounted(() => {
+  appState.isLoading = true;
+  const currentUrl = window.location.href.split('#')[0];
 
-  } catch (error) {
-    console.error("初始化应用失败（鉴权或登录失败）", error);
-  }
+  // 1. 先从后端获取 JSAPI 配置信息 (这里面包含了 corpId)
+  fetch('/api/get_jsapi_config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: currentUrl })
+  })
+  .then(res => res.json())
+  .then(config => {
+    if (!config.corpId) throw new Error("从后端获取配置失败");
+
+    // 2. 将 corpId 保存到全局
+    user.corpId = config.corpId;
+
+    // 3. 使用获取到的配置进行 JSAPI 鉴权
+    return configDingTalkJSAPI(config);
+  })
+  .then(() => {
+    // 4. 鉴权成功后，执行登录
+    return login();
+  })
+  .then(() => {
+    // 5. 登录成功后，获取用户权限和任务列表
+    const permPromise = fetch(`/api/check_permission?userId=${user.userId}`).then(res => res.json());
+    const tasksPromise = fetch(`/api/samples/mytasks?userId=${user.userId}`).then(res => res.json());
+    return Promise.all([permPromise, tasksPromise]);
+  })
+  .then(([permissionResult, tasksResult]) => {
+    // 6. 根据结果，决定最终跳转到哪个页面
+    user.userRole = permissionResult.role || 'recipient';
+    const hasFrontDeskAccess = user.userRole === 'front_desk' || user.userRole === 'admin';
+
+    if (tasksResult && tasksResult.length > 0) {
+      router.replace({ name: 'my-tasks' });
+    } else if (hasFrontDeskAccess) {
+      router.replace({ name: 'front-desk-batch' });
+    } else {
+      router.replace({ name: 'my-tasks' });
+    }
+  })
+  .catch(err => {
+    console.error("初始化应用失败:", err);
+    showToast('初始化应用失败，请检查后端或刷新', 'error');
+  })
+  .finally(() => {
+    appState.isLoading = false;
+  });
 });
 </script>
 
 <template>
-  <RouterView />
+  <div v-if="toastState.show" class="toast" :class="'toast-' + toastState.type">{{ toastState.message }}</div>
+  <div v-if="appState.isLoading" class="loading-text">正在加载应用，请稍候...</div>
+  <RouterView v-else />
 </template>
 
 <style>

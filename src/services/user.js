@@ -1,59 +1,41 @@
 // src/services/user.js
-import { reactive } from 'vue'
+import { reactive } from 'vue';
+import { showToast } from './appState.js';
 
-// 创建一个响应式的 "user" 对象
-// "reactive" 能确保任何地方用到这个对象时，数据都是最新的
 export const user = reactive({
-  isLoggedIn: false,
+  userName: '...',
   userId: null,
-  userName: '未知用户',
-  // 以后还可以添加角色等信息
-  // role: null
+  userRole: null,
+  corpId: '', // corpId 会在 App.vue 中被首先填充
 });
 
-/**
- * 封装一个函数，专门用于登录并获取用户信息
- * @param {string} corpId - 从JSAPI鉴权中获取的企业ID
- */
 export function login() {
   return new Promise((resolve, reject) => {
-    if (!window.dd) {
-      return reject(new Error('钉钉环境未准备好'));
+    if (!user.corpId) {
+      return reject(new Error("CorpId 未设置，无法登录"));
     }
-
-    // 1. 调用钉钉API获取免登授权码
-    window.dd.runtime.permission.requestAuthCode({
-      corpId: user.corpId, // corpId 我们稍后会存进来
-      onSuccess: (res) => {
-        // 2. 将授权码发送到我们的后端 /api/login
-        fetch('/api/login', {
+    window.dd.runtime.permission.requestAuthCode({ corpId: user.corpId })
+      .then(res => {
+        return fetch('/api/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ authCode: res.code })
-        })
-        .then(response => response.json())
-        .then(data => {
-          if (data.userId) {
-            // 3. 登录成功，更新我们的全局 "user" 对象
-            user.isLoggedIn = true;
-            user.userId = data.userId;
-            user.userName = data.nick;
-            console.log(`登录成功，欢迎您：${user.userName}`);
-            resolve(user); // 成功
-          } else {
-            alert('后端登录失败: ' + (data.error || '未知错误'));
-            reject(data);
-          }
-        })
-        .catch(err => {
-          alert('请求后端登录接口失败');
-          reject(err);
         });
-      },
-      onFail: (err) => {
-        alert('获取钉钉授权码失败: ' + JSON.stringify(err));
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.nick) {
+          user.userName = data.nick;
+          user.userId = data.userId;
+          resolve();
+        } else {
+          showToast('登录失败', 'error');
+          reject('Login failed');
+        }
+      })
+      .catch(err => {
+        showToast('获取授权码或登录失败', 'error');
         reject(err);
-      }
-    });
+      });
   });
 }
