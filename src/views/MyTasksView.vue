@@ -90,7 +90,7 @@ function createNewSampleTask() {
 
     <div v-if="activeTab === 'pending'">
       <div v-if="myTasks.length > 0">
-        <p>你好, {{ userName }}。以下是等待您处理的快递：</p>
+        <p>您好, {{ userName }}。以下是等待您处理的快递：</p>
         <div v-for="task in myTasks" :key="task.id" class="task-item">
           <div class="task-info">
             <span class="initiator">来自: {{ task.initiator_name || '未知' }}</span>

@@ -208,17 +208,9 @@ function scanBarcode() {
       <div class="form-group">
         <label for="trackingNumber">样品快递单号</label>
         <div class="input-with-icon">
-          <input type="text" id="trackingNumber" v-model="detailForm.trackingNumber" style="background-color:#eee;">
+          <input type="text" id="trackingNumber" v-model="detailForm.trackingNumber" style="background-color:#eee;" placeholder="请输入或扫描快递单号">
           <img src="/scan.png" class="scan-icon" @click="scanBarcode" alt="扫码">
         </div>
-      </div>
-      <div class="form-group">
-        <label for="factoryContactPerson">工厂联系人</label>
-        <input type="text" id="factoryContactPerson" v-model="detailForm.factoryContactPerson" placeholder="请输入联系人姓名">
-      </div>
-      <div class="form-group">
-        <label for="factoryContactMethod">联系方式</label>
-        <input type="text" id="factoryContactMethod" v-model="detailForm.factoryContactMethod" placeholder="请输入电话或微信">
       </div>
       <div class="form-group">
         <label for="unitPrice">样品单价 (元)</label>
@@ -232,7 +224,6 @@ function scanBarcode() {
         <label for="totalAmount">样品总金额 (元)</label>
         <input type="text" id="totalAmount" :value="totalAmount" placeholder="总金额支持自动计算" readonly>
       </div>
-
       <div class="form-group">
         <label for="paymentType">样品类型</label>
         <select id="paymentType" v-model="detailForm.paymentType" required>
@@ -256,14 +247,21 @@ function scanBarcode() {
         <label for="statusDetail">具体去向说明 (必填)</label>
         <input type="text" id="statusDetail" v-model="detailForm.statusDetail" placeholder="例如：寄给哪个工厂/客人">
       </div>
-
+      <div class="form-group">
+        <label for="factoryContactPerson">工厂联系人</label>
+        <input type="text" id="factoryContactPerson" v-model="detailForm.factoryContactPerson" placeholder="请输入联系人姓名">
+      </div>
+      <div class="form-group">
+        <label for="factoryContactMethod">工厂联系方式</label>
+        <input type="text" id="factoryContactMethod" v-model="detailForm.factoryContactMethod" placeholder="请输入电话或微信">
+      </div>
       <div class="form-group full-width">
         <label for="specification">样品规格</label>
-        <textarea id="specification" rows="3" v-model="detailForm.specification"></textarea>
+        <textarea id="specification" rows="3" v-model="detailForm.specification" placeholder="请输入样品规格"></textarea>
       </div>
       <div class="form-group full-width">
         <label for="purpose">样品用途</label>
-        <textarea id="purpose" rows="3" v-model="detailForm.purpose"></textarea>
+        <textarea id="purpose" rows="3" v-model="detailForm.purpose" placeholder="请输入样品用途"></textarea>
       </div>
 
       <div class="form-group">

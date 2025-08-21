@@ -50,14 +50,14 @@ function completeAsOtherExpress() {
 <template>
   <div class="selection-container">
     <div class="welcome-header">
-      <h2>请确认收到的物品类型</h2>
+      <h2>请确认收到的快递类型</h2>
       <p>这有助于我们进行正确的流程处理。</p>
     </div>
 
     <div class="selection-actions">
       <button @click="goToSampleDetail" class="action-btn sample-btn" :disabled="isProcessing">
         <span class="icon">🔬</span>
-        <span class="text">这是样品</span>
+        <span class="text">样品</span>
         <span class="subtext">需要补充详细信息</span>
       </button>
       

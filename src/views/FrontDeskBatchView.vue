@@ -99,8 +99,8 @@ function submitForm() {
     <div v-for="(sample, index) in sampleList" :key="index" class="sample-item">
       <div class="sample-fields">
         <div class="form-group recipient-group">
-          <label>接收人</label>
-          <input type="text" v-model="sample.recipient" placeholder="点击选择接收人" @click="selectRecipient(index)" readonly>
+          <label>快递接收人</label>
+          <input type="text" v-model="sample.recipient" placeholder="点击选择快递接收人" @click="selectRecipient(index)" readonly>
         </div>
         <div class="form-group tracking-group">
           <label>快递单号</label>
