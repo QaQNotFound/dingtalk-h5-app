@@ -1,85 +1,115 @@
 <script setup>
-import { RouterView, useRouter } from 'vue-router';
-import { onMounted } from 'vue';
+import { RouterView, useRoute } from 'vue-router';
+import { onMounted, computed } from 'vue';
 import { configDingTalkJSAPI } from './services/dingtalk.js';
 import { user, login } from './services/user.js';
 import { appState, toastState, showToast } from './services/appState.js';
 
-const router = useRouter();
+const route = useRoute();
 
-// 应用初始化总流程 (严格按照您原始脚本的正确逻辑)
+// 创建一个计算属性，根据当前路由动态返回不同的class
+const appLayoutClass = computed(() => {
+  if (route.path.startsWith('/admin')) {
+    return 'layout-admin'; // 如果是后台页面，应用 'layout-admin' class
+  }
+  return 'layout-mobile'; // 否则，应用 'layout-mobile' class
+});
+
+// 应用初始化总流程
 onMounted(() => {
-  appState.isLoading = true;
-  const currentUrl = window.location.href.split('#')[0];
+  const currentPath = route.path;
 
-  // 1. 先从后端获取 JSAPI 配置信息 (这里面包含了 corpId)
-  fetch('/api/get_jsapi_config', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: currentUrl })
-  })
-  .then(res => res.json())
-  .then(config => {
-    if (!config.corpId) throw new Error("从后端获取配置失败");
+  // 如果当前路径不是后台管理页面，才执行前台应用的初始化逻辑
+  if (!currentPath.startsWith('/admin')) {
+    if (window.dd && window.dd.env.platform !== 'notInDingTalk') {
+      // 在钉钉环境内，执行完整的初始化流程
+      appState.isLoading = true;
+      const currentUrl = window.location.href.split('#')[0];
 
-    // 2. 将 corpId 保存到全局
-    user.corpId = config.corpId;
+      fetch('/api/get_jsapi_config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: currentUrl })
+      })
+      .then(res => res.json())
+      .then(config => {
+        if (!config.corpId) throw new Error("从后端获取配置失败");
+        user.corpId = config.corpId;
+        return configDingTalkJSAPI(config);
+      })
+      .then(() => login())
+      .then(() => fetch(`/api/check_permission?userId=${user.userId}`))
+      .then(res => res.json())
+      .then(permissionResult => {
+          user.userRole = permissionResult.role || 'recipient';
+          if (user.userRole === 'front_desk' || user.userRole === 'admin') {
+              router.replace({ name: 'front-desk-batch' });
+          } else {
+              router.replace({ name: 'my-tasks' });
+          }
+      })
+      .catch(err => {
+        console.error("初始化应用失败:", err);
+        showToast('初始化应用失败，请检查后端或刷新', 'error');
+      })
+      .finally(() => {
+        appState.isLoading = false;
+      });
 
-    // 3. 使用获取到的配置进行 JSAPI 鉴权
-    return configDingTalkJSAPI(config);
-  })
-  .then(() => {
-    // 4. 鉴权成功后，执行登录
-    return login();
-  })
-  .then(() => {
-    // 5. 登录成功后，获取用户权限和任务列表
-    const permPromise = fetch(`/api/check_permission?userId=${user.userId}`).then(res => res.json());
-    const tasksPromise = fetch(`/api/samples/mytasks?userId=${user.userId}`).then(res => res.json());
-    return Promise.all([permPromise, tasksPromise]);
-  })
-  .then(([permissionResult, tasksResult]) => {
-    // 6. 根据结果，决定最终跳转到哪个页面
-    user.userRole = permissionResult.role || 'recipient';
-    const hasFrontDeskAccess = user.userRole === 'front_desk' || user.userRole === 'admin';
-
-    if (tasksResult && tasksResult.length > 0) {
-      router.replace({ name: 'my-tasks' });
-    } else if (hasFrontDeskAccess) {
-      router.replace({ name: 'front-desk-batch' });
     } else {
-      router.replace({ name: 'my-tasks' });
+      // 在普通浏览器中，直接跳过钉钉相关所有逻辑，不显示任何提示
+      console.warn("非钉钉环境，已跳过 JSAPI 初始化。");
+      appState.isLoading = false;
     }
-  })
-  .catch(err => {
-    console.error("初始化应用失败:", err);
-    showToast('初始化应用失败，请检查后端或刷新', 'error');
-  })
-  .finally(() => {
-    appState.isLoading = false;
-  });
+  }
 });
 </script>
 
 <template>
-  <div v-if="toastState.show" class="toast" :class="'toast-' + toastState.type">{{ toastState.message }}</div>
-  <div v-if="appState.isLoading" class="loading-text">正在加载应用，请稍候...</div>
-  <RouterView v-else />
+  <!-- 将根div的id从'app'改为class，并动态绑定我们计算出的class -->
+  <div :class="appLayoutClass">
+    <div v-if="toastState.show" class="toast" :class="'toast-' + toastState.type">{{ toastState.message }}</div>
+    <div v-if="appState.isLoading" class="loading-text">正在加载应用，请稍候...</div>
+    <RouterView v-else />
+  </div>
 </template>
 
 <style>
-[v-cloak] {
-    display: none;
+/* 全局基础样式 */
+body { 
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+  margin: 0;
+  padding: 15px; 
+  background-color: #f6f6f6; 
 }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding: 15px; background-color: #f6f6f6; }
-#app { max-width: 800px; margin: 0 auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+
+/* 移动端（前台）布局样式 */
+.layout-mobile { 
+  max-width: 800px; 
+  margin: 0 auto; 
+  background-color: #fff; 
+  padding: 20px; 
+  border-radius: 8px; 
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1); 
+}
+
+/* PC端（后台）布局样式 */
+.layout-admin {
+  max-width: 1400px; /* PC端使用更宽的布局 */
+  margin: 0 auto;
+  min-height: 600px; /* 保持最小高度，看起来更稳定 */
+}
+
+/* Toast 和其他通用组件样式 */
 .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 10px 20px; border-radius: 6px; color: #fff; font-size: 14px; z-index: 9999; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: toast-fade-in 0.3s ease-out; }
 .toast-success { background-color: #34c759; }
 .toast-error { background-color: #ff3b30; }
 @keyframes toast-fade-in { from { opacity: 0; transform: translate(-50%, -20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
 .welcome-header { text-align: center; margin-bottom: 25px; }
 .welcome-header h2 { font-size: 22px; margin: 0; color: #333; }
 .welcome-header p { color: #888; margin-top: 5px; }
+
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px 20px; }
 .form-group { margin-bottom: 0; }
 .form-group label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; font-size: 14px; }

@@ -3,12 +3,13 @@ import { ref } from 'vue';
 import { user } from '../services/user.js';
 import { showToast } from '../services/appState.js';
 
+// ▼▼▼ 【新增】判断是否为移动端的常量 ▼▼▼
+const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
 const isSubmitting = ref(false);
-// ▼▼▼ 【修改1】从数据模型中移除 expressType ▼▼▼
 const sampleList = ref([{ recipient: '', recipientUserId: '', trackingNumber: '' }]);
 
 function addRow() {
-  // ▼▼▼ 【修改2】添加新行时也不再需要 expressType ▼▼▼
   sampleList.value.push({ recipient: '', recipientUserId: '', trackingNumber: '' });
 }
 
@@ -33,6 +34,13 @@ function selectRecipient(index) {
 }
 
 function scanBarcodeForRow(index) {
+  // ▼▼▼ 【核心修改】在这里增加判断逻辑 ▼▼▼
+  if (!isMobile) {
+    showToast('请在钉钉移动端使用扫码功能', 'error');
+    return; // 终止函数执行
+  }
+  // ▲▲▲ 修改结束 ▲▲▲
+
   window.dd.biz.util.scan({
     type: 'barCode',
     onSuccess: (data) => {
@@ -70,7 +78,6 @@ function submitForm() {
   .then(response => response.json()).then(data => {
     if (data.success) {
       showToast('提交成功！', 'success');
-      // ▼▼▼ 【修改3】重置时也不再需要 expressType ▼▼▼
       sampleList.value = [{ recipient: '', recipientUserId: '', trackingNumber: '' }];
     } else {
       showToast('提交失败: ' + (data.message || data.error), 'error');
@@ -102,7 +109,7 @@ function submitForm() {
             <img src="/scan.png" class="scan-icon" @click="scanBarcodeForRow(index)" alt="扫码">
           </div>
         </div>
-        </div>
+      </div>
       <button type="button" @click="removeRow(index)" class="remove-btn"
               :style="{ visibility: index > 0 ? 'visible' : 'hidden' }">删除</button>
     </div>
@@ -117,12 +124,10 @@ function submitForm() {
 </template>
 
 <style scoped>
-/* 样式基本不变，但为了布局更优，微调flex值 */
 .sample-item { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; padding: 15px; border: 1px solid #eee; border-radius: 6px; }
 .sample-fields { flex-grow: 1; display: flex; gap: 10px; align-items: center; }
 .form-group.recipient-group { flex: 2; min-width: 180px; }
 .form-group.tracking-group { flex: 3; min-width: 200px; }
-/* .form-group.payment-group 已被移除，无需样式 */
 .remove-btn { padding: 8px 12px; background-color: #ff3b30; color: white; border: none; border-radius: 4px; cursor: pointer; height: 37px; flex-shrink: 0; }
 .actions { display: flex; gap: 15px; margin-top: 20px; align-items: stretch; }
 .actions .add-btn { flex-grow: 3; padding: 12px 20px; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; font-weight: bold; background-color: #34c759; color: white; }
