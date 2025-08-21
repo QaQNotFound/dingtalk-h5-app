@@ -3,7 +3,6 @@ import HomeView from '../views/HomeView.vue'
 import FrontDeskBatchView from '../views/FrontDeskBatchView.vue'
 import MyTasksView from '../views/MyTasksView.vue'
 import SampleDetailView from '../views/SampleDetailView.vue'
-// ▼▼▼ 之前就是缺少了下面这一行 ▼▼▼
 import AllDoneView from '../views/AllDoneView.vue'
 
 const router = createRouter({
@@ -24,15 +23,24 @@ const router = createRouter({
       name: 'my-tasks',
       component: MyTasksView
     },
+    // ▼▼▼ 【新增路由】为新页面添加路由规则 ▼▼▼
+    {
+      path: '/express-type/:id',
+      name: 'express-type-selection',
+      // 懒加载组件
+      component: () => import('../views/ExpressTypeSelectionView.vue'),
+      props: true // 将路由参数:id作为props传递给组件
+    },
     {
       path: '/sample/:id',
       name: 'sample-detail',
-      component: SampleDetailView
+      component: SampleDetailView,
+      props: true
     },
     {
       path: '/done',
       name: 'all-done',
-      component: AllDoneView // 这里用到了 AllDoneView，所以上面必须 import
+      component: AllDoneView
     }
   ]
 })

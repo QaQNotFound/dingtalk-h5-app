@@ -31,7 +31,13 @@ onMounted(() => {
 });
 
 function viewTaskDetail(task) {
-  router.push({ name: 'sample-detail', params: { id: task.id } });
+  // ▼▼▼ 【核心修改】跳转到新的类型选择页 ▼▼▼
+  router.push({ name: 'express-type-selection', params: { id: task.id } });
+}
+
+// ▼▼▼ [新增] 点击已完成列表里的任务，应该仍然是去详情页修改 ▼▼▼
+function editCompletedTask(task) {
+    router.push({ name: 'sample-detail', params: { id: task.id } });
 }
 
 function createNewSampleTask() {
@@ -46,7 +52,8 @@ function createNewSampleTask() {
   .then(data => {
     if (data.success) {
       showToast('新样品创建成功，请填写详情', 'success');
-      viewTaskDetail({ id: data.new_task_id });
+      // 创建新样品后，直接跳转到详情页，因为这必然是样品
+      router.push({ name: 'sample-detail', params: { id: data.new_task_id } });
     } else {
       showToast('创建失败: ' + data.error, 'error');
     }
@@ -62,7 +69,7 @@ function createNewSampleTask() {
 
 <template>
   <div class="welcome-header">
-    <h2>我的待办样品</h2>
+    <h2>我的待办</h2>
   </div>
 
   <div class="task-list">
@@ -83,10 +90,10 @@ function createNewSampleTask() {
 
     <div v-if="activeTab === 'pending'">
       <div v-if="myTasks.length > 0">
-        <p>你好, {{ userName }}。以下是等待您补充信息的样品：</p>
+        <p>你好, {{ userName }}。以下是等待您处理的快递：</p>
         <div v-for="task in myTasks" :key="task.id" class="task-item">
           <div class="task-info">
-            <span class="initiator">发起人: {{ task.initiator_name || '未知' }}</span>
+            <span class="initiator">来自: {{ task.initiator_name || '未知' }}</span>
             <span class="tracking-number">快递单号: {{ task.tracking_number || '未填写' }}</span>
             <span>登记时间: {{ new Date(task.created_at * 1000).toLocaleString() }}</span>
           </div>
@@ -96,26 +103,26 @@ function createNewSampleTask() {
         </div>
       </div>
       <div v-else class="loading-text">
-        <p>您当前没有待处理的样品。</p>
+        <p>您当前没有待处理的快递。</p>
       </div>
     </div>
 
     <div v-if="activeTab === 'completed'">
       <div v-if="myCompletedTasks.length > 0">
-        <p>以下是您已处理完成的样品记录，点击可进行修改：</p>
+        <p>以下是您已处理完成的记录，点击可进行修改：</p>
         <div v-for="task in myCompletedTasks" :key="task.id" class="task-item">
           <div class="task-info">
-            <span class="initiator">样品名称: {{ task.sample_name || '未命名' }}</span>
+            <span class="initiator">{{ task.express_type === '其他快递' ? '类型: 其他快递' : '样品: ' + (task.sample_name || '未命名') }}</span>
             <span class="tracking-number">快递单号: {{ task.tracking_number || '未填写' }}</span>
-            <span>登记时间: {{ new Date(task.created_at * 1000).toLocaleString() }}</span>
+            <span>处理时间: {{ new Date(task.completed_at * 1000).toLocaleString() }}</span>
           </div>
-          <div class="task-actions">
-            <button @click="viewTaskDetail(task)">修改</button>
+          <div class="task-actions" v-if="task.express_type !== '其他快递'">
+            <button @click="editCompletedTask(task)">修改</button>
           </div>
         </div>
       </div>
       <div v-else class="loading-text">
-        <p>您还没有已完成的样品记录。</p>
+        <p>您还没有已完成的记录。</p>
       </div>
     </div>
   </div>

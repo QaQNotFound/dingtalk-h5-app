@@ -9,6 +9,7 @@ const router = useRouter();
 const taskId = route.params.id;
 const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
+// detailForm 的结构保持不变
 const detailForm = reactive({
   sampleName: '', trackingNumber: '', unitPrice: null, quantity: 1,
   status: '', statusDetail: '', specification: '', purpose: '', remarks: '',
@@ -30,12 +31,37 @@ onMounted(() => {
     .then(data => {
       if (data.error) {
         showToast(data.error, 'error');
-        router.replace('/my-tasks');
+        router.replace({ name: 'my-tasks' }); // 路由名称在您的 router/index.js 中是 'my-tasks'
       } else {
-        data.sample_image = data.sample_image || [];
-        data.invoice_image = data.invoice_image || [];
-        Object.assign(detailForm, data);
+        // ▼▼▼【核心修改】在这里进行显式赋值 ▼▼▼
+        // 将从后端获取的 snake_case 字段映射到前端的 camelCase 字段
+        detailForm.sampleName = data.sample_name || '';
+        // 这就是您需要的关键修改，确保快递单号被正确传递
+        detailForm.trackingNumber = data.tracking_number || '';
+        detailForm.unitPrice = data.unit_price;
+        detailForm.quantity = data.quantity || 1;
+        detailForm.status = data.inventory_status || '';
+        detailForm.statusDetail = data.status_detail || '';
+        detailForm.specification = data.specification || '';
+        detailForm.purpose = data.purpose || '';
+        detailForm.remarks = data.remarks || '';
+        detailForm.handlerName = data.handler_name || '';
+        detailForm.handlerUserId = data.handler_userid || '';
+        detailForm.custodianName = data.custodian_name || '';
+        detailForm.custodianUserId = data.custodian_userid || '';
+        detailForm.userName = data.user_name || '';
+        detailForm.userUserId = data.user_userid || '';
+        detailForm.factoryContactPerson = data.factory_contact_person || '';
+        detailForm.factoryContactMethod = data.factory_contact_method || '';
+        detailForm.paymentType = data.payment_type || '';
+        detailForm.sample_image = data.sample_image || [];
+        detailForm.invoice_image = data.invoice_image || [];
+        // ▲▲▲ 修改结束 ▲▲▲
       }
+    })
+    .catch(error => {
+        console.error("获取样品详情失败:", error);
+        showToast('获取样品详情失败，请检查网络或刷新', 'error');
     });
 });
 
@@ -49,16 +75,11 @@ function submitDetailForm() {
   .then(data => {
     if (data.success) {
       showToast('信息更新成功！', 'success');
-      // 检查是否还有任务，再决定跳转
-      fetch(`/api/samples/mytasks?userId=${user.userId}`)
-        .then(res => res.json())
-        .then(tasks => {
-          if (tasks && tasks.length > 0) {
-            router.replace({ name: 'my-tasks' });
-          } else {
-            router.replace({ name: 'all-done' });
-          }
-        });
+      // 提交成功后，直接跳转到任务列表页
+      router.replace({ name: 'my-tasks' });
+
+      // 之前的跳转逻辑稍微复杂，这里简化为直接返回任务列表，
+      // 因为 MyTasksView 组件自身会处理列表为空的情况。
     } else {
       showToast('提交失败: ' + (data.error || data.details), 'error');
     }
@@ -131,7 +152,7 @@ function removeImage(imageType, index) {
 }
 
 function previewImage(images, index) {
-  const fullUrls = images.map(img => window.location.origin + '/' + img);
+  const fullUrls = images.map(img => (img.startsWith('http') ? img : window.location.origin + '/' + img.replace(/^\//, '')));
   window.dd.biz.util.previewImage({ urls: fullUrls, current: fullUrls[index] });
 }
 

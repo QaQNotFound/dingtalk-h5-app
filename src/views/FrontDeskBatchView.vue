@@ -4,10 +4,12 @@ import { user } from '../services/user.js';
 import { showToast } from '../services/appState.js';
 
 const isSubmitting = ref(false);
-const sampleList = ref([{ recipient: '', recipientUserId: '', trackingNumber: '', expressType: '样品' }]);
+// ▼▼▼ 【修改1】从数据模型中移除 expressType ▼▼▼
+const sampleList = ref([{ recipient: '', recipientUserId: '', trackingNumber: '' }]);
 
 function addRow() {
-  sampleList.value.push({ recipient: '', recipientUserId: '', trackingNumber: '', expressType: '样品' });
+  // ▼▼▼ 【修改2】添加新行时也不再需要 expressType ▼▼▼
+  sampleList.value.push({ recipient: '', recipientUserId: '', trackingNumber: '' });
 }
 
 function removeRow(index) {
@@ -53,7 +55,7 @@ function submitForm() {
   }
   for (const sample of sampleList.value) {
     if (!sample.recipientUserId) {
-      showToast('请为所有样品选择接收人！', 'error');
+      showToast('请为所有快递选择接收人！', 'error');
       return;
     }
   }
@@ -68,7 +70,8 @@ function submitForm() {
   .then(response => response.json()).then(data => {
     if (data.success) {
       showToast('提交成功！', 'success');
-      sampleList.value = [{ recipient: '', recipientUserId: '', trackingNumber: '', expressType: '样品' }];
+      // ▼▼▼ 【修改3】重置时也不再需要 expressType ▼▼▼
+      sampleList.value = [{ recipient: '', recipientUserId: '', trackingNumber: '' }];
     } else {
       showToast('提交失败: ' + (data.message || data.error), 'error');
     }
@@ -82,14 +85,14 @@ function submitForm() {
 
 <template>
   <div class="welcome-header">
-    <h2>样品批量签收登记</h2>
+    <h2>快递批量签收登记</h2>
   </div>
 
   <form @submit.prevent="submitForm">
     <div v-for="(sample, index) in sampleList" :key="index" class="sample-item">
       <div class="sample-fields">
         <div class="form-group recipient-group">
-          <label>样品接收人</label>
+          <label>接收人</label>
           <input type="text" v-model="sample.recipient" placeholder="点击选择接收人" @click="selectRecipient(index)" readonly>
         </div>
         <div class="form-group tracking-group">
@@ -99,21 +102,13 @@ function submitForm() {
             <img src="/scan.png" class="scan-icon" @click="scanBarcodeForRow(index)" alt="扫码">
           </div>
         </div>
-        <div class="form-group payment-group">
-          <label>快递类型</label>
-          <select v-model="sample.expressType" required>
-            <option value="" disabled hidden>请选择类型</option>
-            <option value="样品">样品</option>
-            <option value="其他快递">其他快递</option>
-          </select>
         </div>
-      </div>
       <button type="button" @click="removeRow(index)" class="remove-btn"
               :style="{ visibility: index > 0 ? 'visible' : 'hidden' }">删除</button>
     </div>
 
     <div class="actions">
-      <button type="button" @click="addRow" class="add-btn">+ 添加一行样品</button>
+      <button type="button" @click="addRow" class="add-btn">+ 添加一行快递</button>
       <button type="submit" class="submit-btn" :disabled="isSubmitting">
         {{ isSubmitting ? '正在提交...' : '提交全部' }}
       </button>
@@ -122,11 +117,12 @@ function submitForm() {
 </template>
 
 <style scoped>
+/* 样式基本不变，但为了布局更优，微调flex值 */
 .sample-item { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; padding: 15px; border: 1px solid #eee; border-radius: 6px; }
 .sample-fields { flex-grow: 1; display: flex; gap: 10px; align-items: center; }
-.form-group.recipient-group { flex: 1.8; min-width: 180px; }
-.form-group.tracking-group { flex: 2; min-width: 200px; }
-.form-group.payment-group { flex: 1; min-width: 100px;}
+.form-group.recipient-group { flex: 2; min-width: 180px; }
+.form-group.tracking-group { flex: 3; min-width: 200px; }
+/* .form-group.payment-group 已被移除，无需样式 */
 .remove-btn { padding: 8px 12px; background-color: #ff3b30; color: white; border: none; border-radius: 4px; cursor: pointer; height: 37px; flex-shrink: 0; }
 .actions { display: flex; gap: 15px; margin-top: 20px; align-items: stretch; }
 .actions .add-btn { flex-grow: 3; padding: 12px 20px; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; font-weight: bold; background-color: #34c759; color: white; }
