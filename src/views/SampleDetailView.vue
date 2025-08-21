@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted, computed } from 'vue';
+import { reactive, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { user } from '../services/user.js';
 import { showToast } from '../services/appState.js';
@@ -9,7 +9,6 @@ const router = useRouter();
 const taskId = route.params.id;
 const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
-// detailForm 的结构保持不变
 const detailForm = reactive({
   sampleName: '', trackingNumber: '', unitPrice: null, quantity: 1,
   status: '', statusDetail: '', specification: '', purpose: '', remarks: '',
@@ -31,12 +30,9 @@ onMounted(() => {
     .then(data => {
       if (data.error) {
         showToast(data.error, 'error');
-        router.replace({ name: 'my-tasks' }); // 路由名称在您的 router/index.js 中是 'my-tasks'
+        router.replace({ name: 'my-tasks' });
       } else {
-        // ▼▼▼【核心修改】在这里进行显式赋值 ▼▼▼
-        // 将从后端获取的 snake_case 字段映射到前端的 camelCase 字段
         detailForm.sampleName = data.sample_name || '';
-        // 这就是您需要的关键修改，确保快递单号被正确传递
         detailForm.trackingNumber = data.tracking_number || '';
         detailForm.unitPrice = data.unit_price;
         detailForm.quantity = data.quantity || 1;
@@ -56,7 +52,6 @@ onMounted(() => {
         detailForm.paymentType = data.payment_type || '';
         detailForm.sample_image = data.sample_image || [];
         detailForm.invoice_image = data.invoice_image || [];
-        // ▲▲▲ 修改结束 ▲▲▲
       }
     })
     .catch(error => {
@@ -75,11 +70,7 @@ function submitDetailForm() {
   .then(data => {
     if (data.success) {
       showToast('信息更新成功！', 'success');
-      // 提交成功后，直接跳转到任务列表页
       router.replace({ name: 'my-tasks' });
-
-      // 之前的跳转逻辑稍微复杂，这里简化为直接返回任务列表，
-      // 因为 MyTasksView 组件自身会处理列表为空的情况。
     } else {
       showToast('提交失败: ' + (data.error || data.details), 'error');
     }
@@ -117,43 +108,80 @@ function fillAllUsers() {
 }
 
 function uploadImage(imageType) {
-  if (!isMobile) return showToast("请在钉钉移动端使用上传功能", 'error');
+  if (!isMobile) {
+    showToast("请在钉钉移动端使用上传功能", 'error');
+    return;
+  }
+
   window.dd.biz.util.chooseImage({
     multiple: false,
     onSuccess: (result) => {
-      if (!result || !result.filePaths || result.filePaths.length === 0) return;
+      if (!result || !result.filePaths || result.filePaths.length === 0) {
+        return;
+      }
+      const localImagePath = result.filePaths[0];
       showToast('图片已选择，正在上传...', 'success', 0);
+
       const uploadUrl = `${window.location.origin}/api/samples/upload_direct?taskId=${taskId}&imageType=${imageType}`;
+
       window.dd.biz.util.uploadFile({
-          url: uploadUrl,
-          filePath: result.filePaths[0],
-          fileName: 'file',
-          onSuccess: (res) => {
-              try {
-                  const serverResponse = JSON.parse(res.data);
-                  if (serverResponse.success) {
-                      showToast('上传成功！', 'success');
-                      if (imageType === 'sample') detailForm.sample_image.push(serverResponse.imageUrl);
-                      else if (imageType === 'invoice') detailForm.invoice_image.push(serverResponse.imageUrl);
-                  } else {
-                      showToast('上传到服务器失败: ' + serverResponse.error, 'error');
-                  }
-              } catch (e) { showToast('解析服务器响应失败', 'error'); }
-          },
-          onFail: (err) => { showToast('上传过程失败', 'error'); }
+        url: uploadUrl,
+        filePath: localImagePath,
+        fileName: 'file',
+        onSuccess: (res) => {
+          try {
+            const serverResponse = JSON.parse(res.data);
+            if (serverResponse.success) {
+              showToast('上传成功！', 'success');
+              if (imageType === 'sample') {
+                detailForm.sample_image.push(serverResponse.imageUrl);
+              } else if (imageType === 'invoice') {
+                detailForm.invoice_image.push(serverResponse.imageUrl);
+              }
+            } else {
+              showToast('上传到服务器失败: ' + serverResponse.error, 'error');
+            }
+          } catch (e) {
+            showToast('解析服务器响应失败', 'error');
+          }
+        },
+        onFail: (err) => {
+          showToast('上传过程失败: ' + JSON.stringify(err), 'error');
+        }
       });
+    },
+    onFail: (err) => {
+      if (err && err.errorCode != -1) {
+        showToast('选择图片失败', 'error');
+      }
     }
   });
 }
 
 function removeImage(imageType, index) {
-  if (imageType === 'sample') detailForm.sample_image.splice(index, 1);
-  else if (imageType === 'invoice') detailForm.invoice_image.splice(index, 1);
+  if (imageType === 'sample') {
+    detailForm.sample_image.splice(index, 1);
+  } else if (imageType === 'invoice') {
+    detailForm.invoice_image.splice(index, 1);
+  }
 }
 
+const getFullImageUrl = (relativePath) => {
+    if (!relativePath) return '';
+    return `/${relativePath.replace(/^\//, '')}`;
+};
+
 function previewImage(images, index) {
-  const fullUrls = images.map(img => (img.startsWith('http') ? img : window.location.origin + '/' + img.replace(/^\//, '')));
-  window.dd.biz.util.previewImage({ urls: fullUrls, current: fullUrls[index] });
+  if (!images || images.length === 0) return;
+  const fullUrls = images.map(img => `${window.location.origin}${getFullImageUrl(img)}`);
+  window.dd.biz.util.previewImage({
+    urls: fullUrls,
+    current: fullUrls[index],
+    onSuccess: () => {},
+    onFail: (err) => {
+      showToast('预览失败', 'error');
+    }
+  });
 }
 
 function scanBarcode() {
@@ -261,7 +289,7 @@ function scanBarcode() {
         <label>样品图片 (最多5张)</label>
         <div class="image-uploader-grid">
           <div v-for="(img, index) in detailForm.sample_image" :key="img" class="image-thumbnail-wrapper">
-            <img :src="img" @click="previewImage(detailForm.sample_image, index)" class="image-thumbnail">
+            <img :src="getFullImageUrl(img)" @click="previewImage(detailForm.sample_image, index)" class="image-thumbnail">
             <button type="button" @click="removeImage('sample', index)" class="delete-image-btn">×</button>
           </div>
           <div v-if="!detailForm.sample_image || detailForm.sample_image.length < 5" @click="uploadImage('sample')" class="add-image-btn">+</div>
@@ -271,13 +299,16 @@ function scanBarcode() {
         <label>发票/付款截图 (最多5张)</label>
         <div class="image-uploader-grid">
           <div v-for="(img, index) in detailForm.invoice_image" :key="img" class="image-thumbnail-wrapper">
-            <img :src="img" @click="previewImage(detailForm.invoice_image, index)" class="image-thumbnail">
+            <img :src="getFullImageUrl(img)" @click="previewImage(detailForm.invoice_image, index)" class="image-thumbnail">
             <button type="button" @click="removeImage('invoice', index)" class="delete-image-btn">×</button>
           </div>
           <div v-if="!detailForm.invoice_image || detailForm.invoice_image.length < 5" @click="uploadImage('invoice')" class="add-image-btn">+</div>
         </div>
       </div>
+      
+      <!-- 【修改】移除 "返回选择" 按钮和外层容器 -->
       <button type="submit" class="submit-btn">提交详细信息</button>
+
     </div>
   </form>
 </template>
@@ -292,4 +323,5 @@ function scanBarcode() {
         .add-image-btn:hover { border-color: #aaa; color: #aaa; }
         .quick-fill-btn { width: 100%; padding: 10px; background-color: #f0f0f0; color: #333; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; font-size: 14px; text-align: center; margin-top: 5px; }
         .quick-fill-btn:hover { background-color: #e8e8e8; }
+        .submit-btn {}
 </style>

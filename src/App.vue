@@ -1,28 +1,27 @@
 <script setup>
-import { RouterView, useRoute } from 'vue-router';
+import { RouterView, useRouter, useRoute } from 'vue-router';
 import { onMounted, computed } from 'vue';
 import { configDingTalkJSAPI } from './services/dingtalk.js';
 import { user, login } from './services/user.js';
 import { appState, toastState, showToast } from './services/appState.js';
 
+// 【修正1】同时导入 useRouter 和 useRoute
+const router = useRouter();
 const route = useRoute();
 
-// 创建一个计算属性，根据当前路由动态返回不同的class
 const appLayoutClass = computed(() => {
   if (route.path.startsWith('/admin')) {
-    return 'layout-admin'; // 如果是后台页面，应用 'layout-admin' class
+    return 'layout-admin';
   }
-  return 'layout-mobile'; // 否则，应用 'layout-mobile' class
+  return 'layout-mobile';
 });
 
 // 应用初始化总流程
 onMounted(() => {
   const currentPath = route.path;
 
-  // 如果当前路径不是后台管理页面，才执行前台应用的初始化逻辑
   if (!currentPath.startsWith('/admin')) {
     if (window.dd && window.dd.env.platform !== 'notInDingTalk') {
-      // 在钉钉环境内，执行完整的初始化流程
       appState.isLoading = true;
       const currentUrl = window.location.href.split('#')[0];
 
@@ -38,15 +37,23 @@ onMounted(() => {
         return configDingTalkJSAPI(config);
       })
       .then(() => login())
-      .then(() => fetch(`/api/check_permission?userId=${user.userId}`))
-      .then(res => res.json())
-      .then(permissionResult => {
-          user.userRole = permissionResult.role || 'recipient';
-          if (user.userRole === 'front_desk' || user.userRole === 'admin') {
-              router.replace({ name: 'front-desk-batch' });
-          } else {
-              router.replace({ name: 'my-tasks' });
-          }
+      .then(() => {
+        const permPromise = fetch(`/api/check_permission?userId=${user.userId}`).then(res => res.json());
+        const tasksPromise = fetch(`/api/samples/mytasks?userId=${user.userId}`).then(res => res.json());
+        return Promise.all([permPromise, tasksPromise]);
+      })
+      .then(([permissionResult, tasksResult]) => {
+        user.userRole = permissionResult.role || 'recipient';
+        const hasTasks = tasksResult && tasksResult.length > 0;
+        const hasFrontDeskAccess = user.userRole === 'front_desk' || user.userRole === 'admin';
+
+        if (hasTasks) {
+          router.replace({ name: 'my-tasks' });
+        } else if (hasFrontDeskAccess) {
+          router.replace({ name: 'front-desk-batch' });
+        } else {
+          router.replace({ name: 'my-tasks' });
+        }
       })
       .catch(err => {
         console.error("初始化应用失败:", err);
@@ -57,7 +64,6 @@ onMounted(() => {
       });
 
     } else {
-      // 在普通浏览器中，直接跳过钉钉相关所有逻辑，不显示任何提示
       console.warn("非钉钉环境，已跳过 JSAPI 初始化。");
       appState.isLoading = false;
     }
@@ -66,11 +72,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <!-- 将根div的id从'app'改为class，并动态绑定我们计算出的class -->
   <div :class="appLayoutClass">
     <div v-if="toastState.show" class="toast" :class="'toast-' + toastState.type">{{ toastState.message }}</div>
-    <div v-if="appState.isLoading" class="loading-text">正在加载应用，请稍候...</div>
-    <RouterView v-else />
+    <!-- 【修正2】移除这里的 v-if/v-else，让 RouterView 始终渲染 -->
+    <RouterView />
   </div>
 </template>
 
@@ -95,9 +100,9 @@ body {
 
 /* PC端（后台）布局样式 */
 .layout-admin {
-  max-width: 1400px; /* PC端使用更宽的布局 */
+  max-width: 1400px;
   margin: 0 auto;
-  min-height: 600px; /* 保持最小高度，看起来更稳定 */
+  min-height: 600px;
 }
 
 /* Toast 和其他通用组件样式 */
